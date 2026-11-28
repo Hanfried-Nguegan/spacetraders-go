@@ -93,17 +93,68 @@ See the [project roadmap](docs/ROADMAP.md) for detailed milestones as they are d
 
 ## ⚙️ Getting started
 
-The application is currently in its engineering foundations phase. The following commands clone the repository; runnable game commands will be documented after the first implementation milestone.
+### Prerequisites
 
-**Prerequisites:** Git and a Go toolchain compatible with `go.mod`.
+- Git
+- Go toolchain compatible with `go.mod`
+- A SpaceTraders agent authentication token
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Hanfried-Nguegan/spacetraders-go.git
 cd spacetraders-go
 ```
 
+### 2. Configure environment variables
+
+```bash
+cp -n .env.example .env
+chmod 600 .env
+```
+
+Open `.env` and provide your SpaceTraders agent token.
+
+```bash
+SPACETRADERS_TOKEN='YOUR_AGENT_TOKEN'
+```
+
+### 3. Run the application
+Run the following command using Bash or Zsh.
+Only source a trusted, locally created `.env` file.
+
+```bash
+(set -a && source .env && set +a && go run ./cmd/spacetraders)
+```
+
+### 4. Run automated tests
+
+```bash
+go test -v ./...
+```
+
+### 5. Run local quality checks
+
+```bash
+go fmt ./...
+go vet ./...
+go test -race ./...
+go build ./...
+```
+
+### Configuration reference
+
+| Variable | Required | Description |
+|---|---|---|
+| `SPACETRADERS_TOKEN` | Yes | SpaceTraders agent authentication token |
+
+The application currently validates configuration during startup. Authentication against the SpaceTraders API will be introduced in a subsequent milestone.
+
 > [!IMPORTANT]
-> Never commit SpaceTraders agent tokens, database credentials or other secrets. Use local environment variables or an appropriate secret manager when configuration support is implemented.
+> Never commit SpaceTraders agent tokens, database credentials
+> or other secrets. The `.env` file is excluded from version
+> control. Use environment variables for local development
+> and an appropriate secret manager in production.
 
 ## 🧪 Engineering standards
 
