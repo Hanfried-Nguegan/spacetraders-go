@@ -1,0 +1,127 @@
+name: Engineering Task
+description: Define a technical improvement or engineering initiative
+title: "[TASK] "
+labels:
+  - "type: chore"
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Galactic Mission Control
+        Define a focused engineering task with clear objectives,
+        technical justification and measurable acceptance criteria.
+
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What should this engineering task accomplish?
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Why is this task necessary?
+    validations:
+      required: true
+
+  - type: input
+    id: parent
+    attributes:
+      label: Parent Epic
+      placeholder: "#1"
+
+  - type: input
+    id: requirements
+    attributes:
+      label: Related Requirements
+      placeholder: "NFR-01, NFR-08"
+
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Engineering Domain
+      multiple: true
+      options:
+        - Backend
+        - Frontend
+        - Infrastructure
+        - CI/CD
+        - Observability
+        - Security
+        - Testing
+        - Documentation
+        - Developer Experience
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Critical
+        - High
+        - Medium
+        - Low
+      default: 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope of Work
+      description: Define the boundaries of this task.
+      placeholder: |
+        - Implement...
+        - Configure...
+        - Document...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Define measurable conditions for completion.
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical Considerations
+      description: Architecture, dependencies and implementation trade-offs.
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and Dependencies
+      description: Potential blockers, risks or dependent issues.
+
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation Strategy
+      description: How will we verify that the task is complete?
+    validations:
+      required: true
+
+  - type: textarea
+    id: learning
+    attributes:
+      label: Learning Objectives
+      description: Engineering concepts and skills developed through this task.
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Relevant documentation, ADRs, diagrams or references.

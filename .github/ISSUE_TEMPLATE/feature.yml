@@ -1,0 +1,96 @@
+name: Feature Request
+description: Propose new functionality for Galactic Mission Control
+title: "[FEATURE] "
+labels:
+  - "type: feature"
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Galactic Mission Control
+        Define a meaningful product capability with clear
+        requirements and measurable acceptance criteria.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem does this feature solve?
+      placeholder: Describe the problem and its impact.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the expected functionality.
+    validations:
+      required: true
+
+  - type: input
+    id: requirements
+    attributes:
+      label: Related Requirements
+      placeholder: "FR-02.01, NFR-07"
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Define measurable completion conditions.
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Engineering Domain
+      multiple: true
+      options:
+        - Backend
+        - Frontend
+        - Infrastructure
+        - CI/CD
+        - Observability
+        - Security
+        - Testing
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Critical
+        - High
+        - Medium
+        - Low
+      default: 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical Considerations
+      description: Dependencies, architecture and trade-offs.
+
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing Strategy
+      description: How should this feature be validated?
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Relevant links, diagrams or references.
