@@ -21,3 +21,6 @@ coverage.txt
 *.tfstate.*
 *.tfvars
 crash.log
+
+# Generated application binary
+/spacetraders
