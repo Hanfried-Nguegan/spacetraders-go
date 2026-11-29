@@ -11,7 +11,7 @@
 ![Status](https://img.shields.io/badge/Status-In_Development-F59E0B?style=for-the-badge)
 ![API](https://img.shields.io/badge/API-SpaceTraders-6366F1?style=for-the-badge)
 
-[Mission](#-the-mission) · [Capabilities](#-mission-capabilities) · [Architecture](#-system-architecture) · [Stack](#-target-technology-stack) · [Roadmap](#-flight-plan) · [Documentation](#-engineering-handbook)
+[Mission](#mission) · [Operations](#operations) · [Architecture](#architecture) · [Stack](#target-stack) · [Roadmap](#flight-plan) · [Documentation](#engineering-handbook)
 
 </div>
 
@@ -54,14 +54,14 @@ The long-term product is organized around these operational domains. All capabil
 
 See the [requirements specification](docs/REQUIREMENTS.md) for functional and non-functional requirements.
 
-## 🏗️ System architecture
+## Architecture
 
 **Initial design: modular monolith.** One Go application, explicit responsibility boundaries and a shared SpaceTraders API client.
 
-The diagram below shows the current target system architecture.
+The diagram below illustrates the complete target architecture. Infrastructure and fleet capabilities are planned, not deployed.
 
 <p align="center">
-  <img src="docs/assets/readme/system-topology.svg" alt="Galactic Mission Control system architecture" width="100%" />
+  <img src="docs/assets/architecture/target-cloud.svg" alt="Galactic Mission Control system architecture" width="100%" />
 </p>
 
 ```text
@@ -71,28 +71,6 @@ internal/logging/      Structured JSON logger construction
 .github/workflows/     Continuous integration
 docs/                  Requirements, architecture, roadmap and ADRs
 ```
-
-<details>
-<summary><strong>Proposed application boundaries</strong></summary>
-
-The diagram below describes the planned application, not deployed infrastructure.
-
-```mermaid
-flowchart LR
-    Operator[Operator / CLI] --> App
-    subgraph App[Go application]
-        direction TB
-        Fleet[Fleet]
-        Nav[Navigation]
-        Contracts[Contracts]
-        Fleet --> Client[HTTP API client]
-        Nav --> Client
-        Contracts --> Client
-    end
-    Client -->|HTTPS / JSON| ST[SpaceTraders API]
-```
-
-</details>
 
 SpaceTraders remains the authoritative source of game state. Persistence, messaging, a web interface and cloud infrastructure enter the system only when requirements or documented learning objectives justify them.
 
@@ -289,9 +267,3 @@ Go and GitHub Actions are already in use. All other listed technologies are plan
 | [Issue tracker](https://github.com/Hanfried-Nguegan/spacetraders-go/issues) | Implementation work and acceptance criteria |
 
 **External references:** [SpaceTraders](https://spacetraders.io/) · [API documentation](https://docs.spacetraders.io/) · [Go documentation](https://go.dev/doc/)
-
----
-
-<sub>GMC / ENGINEERING DIVISION · PROJECT FIELD MANUAL 001</sub>
-
-**One ship. One mission. An entire universe to automate.**
