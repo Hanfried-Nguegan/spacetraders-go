@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"log/slog"
 	"os"
 
@@ -9,15 +10,19 @@ import (
 )
 
 func main() {
+	os.Exit(run(os.Stderr))
+}
+
+func run(output io.Writer) int {
 	var logLevel slog.LevelVar
 	logLevel.Set(slog.LevelInfo)
 
-	logger := logging.New(os.Stderr, &logLevel)
+	logger := logging.New(output, &logLevel)
 
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Error("Configuration loading failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
 
 	logLevel.Set(cfg.LogLevel)
@@ -28,4 +33,6 @@ func main() {
 	logger.Info("SpaceTraders Fleet Management Platform")
 	logger.Info("Configuration loaded successfully")
 	logger.Info("Initializing mission control...")
+
+	return 0
 }
