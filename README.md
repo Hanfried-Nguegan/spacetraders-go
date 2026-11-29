@@ -144,9 +144,48 @@ go build ./...
 
 ### Configuration reference
 
-| Variable | Required | Description |
-|---|---|---|
-| `SPACETRADERS_TOKEN` | Yes | SpaceTraders agent authentication token |
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SPACETRADERS_TOKEN` | Yes | None | SpaceTraders agent authentication token |
+| `LOG_LEVEL` | No | `INFO` | Minimum application logging severity |
+
+### Structured logging
+
+Galactic Mission Control uses Go's standard `log/slog` package to produce structured JSON logs written to standard error.
+
+Each log record includes a timestamp, severity level, message and service identifier.
+
+#### Supported log levels
+
+- `DEBUG` — Detailed diagnostic information.
+- `INFO` — Normal application operations.
+- `WARN` — Unexpected but recoverable conditions.
+- `ERROR` — Operational failures.
+
+Log levels are case-insensitive. Missing, empty or whitespace-only values default to `INFO`. Unsupported values cause the application to terminate with a configuration error.
+
+#### Example log record
+
+```json
+{
+  "time": "2026-11-29T18:14:00+01:00",
+  "level": "INFO",
+  "msg": "Configuration loaded successfully",
+  "service": "galactic-mission-control"
+}
+```
+
+#### Run with debug logging
+
+From the repository root, using Bash or Zsh:
+
+```bash
+(set -a && source .env && set +a && LOG_LEVEL=DEBUG go run ./cmd/spacetraders)
+```
+
+#### Logging security
+
+Authentication tokens, passwords and other sensitive configuration values must never be supplied to the logger. Log attributes should be explicitly selected to prevent accidental disclosure.
 
 The application currently validates configuration during startup. Authentication against the SpaceTraders API will be introduced in a subsequent milestone.
 

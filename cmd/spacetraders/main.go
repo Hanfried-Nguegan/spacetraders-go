@@ -1,21 +1,31 @@
 package main
 
 import (
-	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/Hanfried-Nguegan/spacetraders-go/internal/config"
+	"github.com/Hanfried-Nguegan/spacetraders-go/internal/logging"
 )
 
 func main() {
-	fmt.Println("Galactic Mission Control")
-	fmt.Println("SpaceTraders Fleet Management Platform")
+	var logLevel slog.LevelVar
+	logLevel.Set(slog.LevelInfo)
 
-	_, err := config.Load()
+	logger := logging.New(os.Stderr, &logLevel)
+
+	cfg, err := config.Load()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "%v\n", err)
+		logger.Error("Configuration loading failed", "error", err)
 		os.Exit(1)
 	}
-	fmt.Println("Configuration loaded successfully")
-	fmt.Println("Initializing mission control...")
+
+	logLevel.Set(cfg.LogLevel)
+
+	logger.Debug("Logging configured", "log_level", cfg.LogLevel.String())
+
+	logger.Info("Galactic Mission Control")
+	logger.Info("SpaceTraders Fleet Management Platform")
+	logger.Info("Configuration loaded successfully")
+	logger.Info("Initializing mission control...")
 }
