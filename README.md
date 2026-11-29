@@ -1,16 +1,19 @@
-<p align="center">
-  <img src="docs/assets/readme/cover.svg" alt="Galactic Mission Control — Engineer the fleet. Original spacecraft concept study." width="100%" />
-</p>
+<div align="center">
+
+<img src="docs/assets/readme/cover.svg" alt="Galactic Mission Control" width="100%" />
 
 # Galactic Mission Control
 
-**Autonomous fleet management for the SpaceTraders universe.**
+**An autonomous fleet management platform for the SpaceTraders universe.**
 
-[![CI](https://github.com/Hanfried-Nguegan/spacetraders-go/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Hanfried-Nguegan/spacetraders-go/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.27.1-111619?style=flat-square&logo=go&logoColor=00ADD8)
-[![Engineering foundations](https://img.shields.io/badge/Program-Foundations-FF7546?style=flat-square&labelColor=111619&color=FF7546)](https://github.com/Hanfried-Nguegan/spacetraders-go/milestones)
+![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
+![Architecture](https://img.shields.io/badge/Architecture-Modular_Monolith-334155?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-In_Development-F59E0B?style=for-the-badge)
+![API](https://img.shields.io/badge/API-SpaceTraders-6366F1?style=for-the-badge)
 
-[Mission](#mission) · [Operations](#operations) · [Architecture](#architecture) · [Flight plan](#flight-plan) · [Launch locally](#launch-locally) · [Handbook](#engineering-handbook)
+[Mission](#-the-mission) · [Capabilities](#-mission-capabilities) · [Architecture](#-system-architecture) · [Stack](#-target-technology-stack) · [Roadmap](#-flight-plan) · [Documentation](#-engineering-handbook)
+
+</div>
 
 ---
 
@@ -51,14 +54,14 @@ The long-term product is organized around these operational domains. All capabil
 
 See the [requirements specification](docs/REQUIREMENTS.md) for functional and non-functional requirements.
 
-## Architecture
+## 🏗️ System architecture
 
-**Start with a modular monolith. Evolve only when the requirements justify it.**
+**Initial design: modular monolith.** One Go application, explicit responsibility boundaries and a shared SpaceTraders API client.
 
-One Go process, explicit package responsibilities and standard-library-first implementation. The current composition root connects configuration and logging. The reusable HTTP client is the next major capability.
+The diagram below shows the current target system architecture.
 
 <p align="center">
-  <img src="docs/assets/readme/system-topology.svg" alt="System topology: current Go process main/run invokes config.Load and logging.New; planned HTTP client communicates with the external SpaceTraders API." width="100%" />
+  <img src="docs/assets/readme/system-topology.svg" alt="Galactic Mission Control system architecture" width="100%" />
 </p>
 
 ```text
