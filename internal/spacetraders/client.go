@@ -1,7 +1,9 @@
 package spacetraders
 
 import (
+	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,7 +40,7 @@ func NewClient(baseURL string, token string, httpClient *http.Client) (*Client, 
 	}
 
 	if parsedURL.User != nil || parsedURL.RawQuery != "" ||
-		parsedURL.ForceQuery || parsedURL.Fragment != "" {
+		parsedURL.ForceQuery || strings.Contains(baseURL, "#") {
 		return nil, errors.New("base URL must not contain credentials, query parameters or fragments")
 	}
 
@@ -47,4 +49,52 @@ func NewClient(baseURL string, token string, httpClient *http.Client) (*Client, 
 		token:      token,
 		httpClient: httpClient,
 	}, nil
+}
+
+func (c *Client) newRequest(
+	ctx context.Context,
+	method string,
+	endpoint string,
+	body io.Reader,
+) (*http.Request, error) {
+	if endpoint == "" || !strings.HasPrefix(endpoint, "/") ||
+		strings.HasPrefix(endpoint, "//") {
+		return nil, errors.New("invalid API endpoint")
+	}
+
+	parsedEndpoint, err := url.Parse(endpoint)
+	if err != nil {
+		return nil, errors.New("invalid API endpoint")
+	}
+
+	if strings.Contains(endpoint, "#") {
+		return nil, errors.New("invalid API endpoint")
+	}
+
+	for _, segment := range strings.Split(parsedEndpoint.Path, "/") {
+		if segment == "." || segment == ".." {
+			return nil, errors.New("invalid API endpoint path")
+		}
+	}
+
+	requestURL := c.baseURL + endpoint
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		method,
+		requestURL,
+		body,
+	)
+	if err != nil {
+		return nil, errors.New("failed to construct HTTP request")
+	}
+
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Accept", "application/json")
+
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	return req, nil
 }
