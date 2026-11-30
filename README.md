@@ -11,7 +11,7 @@
 ![Status](https://img.shields.io/badge/Status-In_Development-F59E0B?style=for-the-badge)
 ![API](https://img.shields.io/badge/API-SpaceTraders-6366F1?style=for-the-badge)
 
-[Mission](#mission) · [Operations](#operations) · [Architecture](#architecture) · [Stack](#target-stack) · [Roadmap](#flight-plan) · [Documentation](#engineering-handbook)
+[Mission](#mission) · [Operations](#operations) · [Architecture](#architecture) · [Stack](#target-stack) · [Roadmap](#flight-plan) · [Development](#development-tooling) · [Documentation](#engineering-handbook)
 
 </div>
 
@@ -33,6 +33,7 @@ The project doubles as an engineering laboratory for idiomatic Go, distributed s
 | Structured JSON logging and configurable severity | Agent and fleet information retrieval |
 | Credential-free configuration, logging and startup tests | Ship commands and navigation |
 | Automated CI: formatting, static analysis, tests, race detection and build | Autonomous mission execution |
+| Standardized development commands through GNU Make | Reproducible container builds |
 
 > [!NOTE]
 > This is a development-stage project, not a released fleet management product. Startup currently validates local configuration; it does not authenticate against SpaceTraders or control ships. The spacecraft on the cover is original concept artwork, not a game asset or live fleet visualization.
@@ -56,7 +57,7 @@ See the [requirements specification](docs/REQUIREMENTS.md) for functional and no
 
 ## Architecture
 
-**Initial design: modular monolith.** One Go application, explicit responsibility boundaries and a shared SpaceTraders API client.
+**Initial design: modular monolith.** One Go application with explicit responsibility boundaries and a planned shared SpaceTraders API client.
 
 The diagram below illustrates the complete target architecture. Infrastructure and fleet capabilities are planned, not deployed.
 
@@ -69,6 +70,7 @@ cmd/spacetraders/      Application entry point and startup tests
 internal/config/       Environment loading and validation
 internal/logging/      Structured JSON logger construction
 .github/workflows/     Continuous integration
+Makefile               Shared development and quality commands
 docs/                  Requirements, architecture, roadmap and ADRs
 ```
 
@@ -101,7 +103,7 @@ These are target milestones, not published releases. Live progress is maintained
 
 ## Launch locally
 
-**Prerequisites:** Git and a Go toolchain compatible with [`go.mod`](go.mod). A SpaceTraders agent token is required for future authenticated operations; a synthetic value is sufficient for the current startup-only build.
+**Prerequisites:** Git, GNU Make and a Go toolchain compatible with [`go.mod`](go.mod). A SpaceTraders agent token is required for future authenticated operations; a synthetic value is sufficient for the current startup-only build. Local tooling has been validated with GNU Make 3.81 on macOS ARM64.
 
 ### 01 / Acquire the source
 
@@ -113,7 +115,9 @@ cd spacetraders-go
 ### 02 / Prepare the environment
 
 ```bash
-cp -n .env.example .env
+if [ ! -e .env ]; then
+  (umask 077 && cp .env.example .env)
+fi
 chmod 600 .env
 ```
 
@@ -129,13 +133,13 @@ LOG_LEVEL=INFO
 From the repository root, using Bash or Zsh. Only source a trusted, locally created `.env` file.
 
 ```bash
-(set -a && source .env && set +a && go run ./cmd/spacetraders)
+(set -a && source .env && set +a && make run)
 ```
 
 For a credential-free startup demonstration, use a synthetic token instead:
 
 ```bash
-SPACETRADERS_TOKEN=test-token LOG_LEVEL=DEBUG go run ./cmd/spacetraders
+SPACETRADERS_TOKEN=test-token LOG_LEVEL=DEBUG make run
 ```
 
 Successful startup verifies local configuration, not API authentication or connectivity.
@@ -175,7 +179,7 @@ Example startup record (illustrative timestamp):
 Enable debug logging for a single execution:
 
 ```bash
-(set -a && source .env && set +a && LOG_LEVEL=DEBUG go run ./cmd/spacetraders)
+(set -a && source .env && set +a && LOG_LEVEL=DEBUG make run)
 ```
 
 Log attributes must be selected explicitly. Never log authentication tokens, passwords or complete sensitive configuration objects. Automatic secret redaction is not implemented.
@@ -185,13 +189,57 @@ Log attributes must be selected explicitly. Never log authentication tokens, pas
 > [!IMPORTANT]
 > Never commit real tokens, database credentials or other secrets. `.env` is ignored by Git; `.env.example` contains placeholders only. Use environment variables for local development and an appropriate secret manager for production deployments.
 
+## Development tooling
+
+The [`Makefile`](Makefile) provides a standardized interface for building, running, testing and maintaining the application. Executing `make` without arguments displays the help menu.
+
+| Command | Description |
+| :--- | :--- |
+| `make help` | Display available development commands (default target) |
+| `make build` | Compile the application into `bin/spacetraders` |
+| `make run` | Run the application from source |
+| `make test` | Run all automated tests without cached test results |
+| `make race` | Run tests with runtime race detection |
+| `make fmt` | Format Go source files |
+| `make fmt-check` | Validate formatting without modifying files |
+| `make vet` | Perform static analysis |
+| `make coverage` | Generate statement coverage reports |
+| `make check` | Execute all five quality gates sequentially |
+| `make clean` | Remove the generated application binary and coverage reports |
+
+### Build and execute
+
+```bash
+make build
+```
+
+The executable is written to `bin/spacetraders`. It can be run independently of the Go toolchain on a compatible system, with configuration supplied at runtime:
+
+```bash
+(set -a && source .env && set +a && ./bin/spacetraders)
+```
+
+The Makefile does not automatically load `.env` or manage secrets. `make clean` removes known generated artifacts without clearing Go's build cache or deleting unrelated files. Build artifacts and coverage reports are excluded from version control.
+
+### Local quality gates and CI
+
+Before submitting a pull request, run:
+
+```bash
+make check
+```
+
+The quality gates run sequentially: formatting validation, static analysis, automated tests, race detection and compilation. Under normal invocation, a failed gate stops execution and returns a nonzero exit code. Formatting validation does not modify source files; use `make fmt` to correct formatting.
+
+The updated GitHub Actions workflow invokes the same individual Makefile targets, retaining separate CI steps for troubleshooting. The workflow runs on pull requests targeting `main` and pushes to `main`.
+
 ## Testing
 
 All tests are self-contained and use Go's standard `testing` package. No live credentials, network requests or external services are required.
 
 ```bash
-go test -v -count=1 ./...
-go test -race -count=1 ./...
+make test
+make race
 ```
 
 | Test layer | What it verifies |
@@ -207,22 +255,15 @@ go test -race -count=1 ./...
 Generate repository-wide statement coverage:
 
 ```bash
-go test -count=1 -covermode=atomic \
-  -coverpkg=./... -coverprofile=coverage.out ./...
-go tool cover -func=coverage.out
-go tool cover -html=coverage.out -o coverage.html
+make coverage
 ```
 
-Open `coverage.html` in a browser to inspect executed statements. Both generated reports are excluded from version control.
+The command generates `coverage.out`, prints function-level coverage in the terminal and writes `coverage.html` for inspection in a browser. Both reports are excluded from version control. The latest local validation recorded 35 passing test scenarios and 98.7% repository-wide statement coverage.
 
 Run the local quality gates before submitting a pull request:
 
 ```bash
-test -z "$(gofmt -l .)" && \
-go vet ./... && \
-go test -count=1 ./... && \
-go test -race -count=1 ./... && \
-go build ./...
+make check
 ```
 
 Coverage is a diagnostic tool, not an arbitrary score to maximize. The entry point delegates application initialization to a testable `run` function; the thin `main` wrapper remains outside direct in-process test coverage.
@@ -250,10 +291,11 @@ The following is the architectural technology plan, not an inventory of installe
 | Application | **Go** · Angular |
 | Data and messaging | PostgreSQL · Redis · RabbitMQ |
 | Infrastructure | Docker · Kubernetes · Terraform · Helm |
+| Development tooling | **GNU Make** |
 | Delivery | **GitHub Actions** · Argo CD |
 | Observability | Prometheus · Grafana · Loki · Tempo · OpenTelemetry |
 
-Go and GitHub Actions are already in use. All other listed technologies are planned or subject to evaluation.
+Go, GNU Make and GitHub Actions are already in use. All other listed technologies are planned or subject to evaluation.
 
 ## Engineering handbook
 

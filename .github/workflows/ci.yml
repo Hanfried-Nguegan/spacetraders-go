@@ -34,22 +34,16 @@ jobs:
           cache: false
 
       - name: Check formatting
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "Unformatted Go files:"
-            echo "$unformatted"
-            exit 1
-          fi
+        run: make fmt-check
 
       - name: Run static analysis
-        run: go vet ./...
+        run: make vet
 
       - name: Run tests
-        run: go test -v ./...
+        run: make test
 
       - name: Run race detection
-        run: go test -race ./...
+        run: make race
 
       - name: Build application
-        run: go build ./...
+        run: make build
