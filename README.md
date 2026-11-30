@@ -34,6 +34,7 @@ The project doubles as an engineering laboratory for idiomatic Go, distributed s
 | Credential-free configuration, logging and startup tests | Ship commands and navigation |
 | Automated CI: formatting, static analysis, tests, race detection and build | Autonomous mission execution |
 | Standardized development commands through GNU Make | Reproducible container builds |
+| Local credential scanning with Gitleaks and required GitGuardian checks | Dependency vulnerability scanning |
 
 > [!NOTE]
 > This is a development-stage project, not a released fleet management product. Startup currently validates local configuration; it does not authenticate against SpaceTraders or control ships. The spacecraft on the cover is original concept artwork, not a game asset or live fleet visualization.
@@ -206,6 +207,8 @@ The [`Makefile`](Makefile) provides a standardized interface for building, runni
 | `make coverage` | Generate statement coverage reports |
 | `make check` | Execute all five quality gates sequentially |
 | `make clean` | Remove the generated application binary and coverage reports |
+| `make secrets-check` | Scan staged changes for potential credentials |
+| `make secrets-history` | Scan reachable Git history for potential credentials |
 
 ### Build and execute
 
@@ -232,6 +235,34 @@ make check
 The quality gates run sequentially: formatting validation, static analysis, automated tests, race detection and compilation. Under normal invocation, a failed gate stops execution and returns a nonzero exit code. Formatting validation does not modify source files; use `make fmt` to correct formatting.
 
 The updated GitHub Actions workflow invokes the same individual Makefile targets, retaining separate CI steps for troubleshooting. The workflow runs on pull requests targeting `main` and pushes to `main`.
+
+### Repository security
+
+The project uses defense-in-depth credential detection: Gitleaks scans staged changes and Git history locally, while GitGuardian provides a required remote pull request security check.
+
+Install Gitleaks on macOS if it is not already available:
+
+```bash
+brew install gitleaks
+```
+
+After staging the intended changes, run the local credential check before committing:
+
+```bash
+make secrets-check
+```
+
+Periodically audit reachable Git history:
+
+```bash
+make secrets-history
+```
+
+Fetch remote references before a history audit if they need updating. Both commands redact detected secret values in logs and standard output, and fail when potential credentials are detected or the scanner is unavailable. Investigate findings before committing or pushing; never share actual credentials or unreviewed scanner output.
+
+Gitleaks is required for security scans but not for `make check`. Local scanning is manually invoked, not enforced by a Git hook. GitGuardian provides an additional required remote security gate.
+
+The initial audit with Gitleaks 8.30.1 detected no leaks across 15 scanned commits. A synthetic credential test confirmed detection and failure propagation, and a missing-executable test confirmed explicit failure. GitGuardian also passed on PR #19. These results are evidence for the audited scope, not a guarantee that every possible secret has been detected. History scanning covers reachable commits, not all deleted or unreachable Git objects.
 
 ## Testing
 
@@ -292,10 +323,11 @@ The following is the architectural technology plan, not an inventory of installe
 | Data and messaging | PostgreSQL · Redis · RabbitMQ |
 | Infrastructure | Docker · Kubernetes · Terraform · Helm |
 | Development tooling | **GNU Make** |
+| Repository security | **Gitleaks** · **GitGuardian** |
 | Delivery | **GitHub Actions** · Argo CD |
 | Observability | Prometheus · Grafana · Loki · Tempo · OpenTelemetry |
 
-Go, GNU Make and GitHub Actions are already in use. All other listed technologies are planned or subject to evaluation.
+Go, GNU Make, GitHub Actions, Gitleaks and GitGuardian are already in use. All other listed technologies are planned or subject to evaluation.
 
 ## Engineering handbook
 

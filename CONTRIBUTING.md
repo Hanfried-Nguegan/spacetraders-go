@@ -33,11 +33,13 @@ Every implementation task should follow this lifecycle:
 6. Implement the changes.
 7. Write or update automated tests.
 8. Execute local quality checks.
-9. Open a pull request.
-10. Complete automated validation and code review.
-11. Address review feedback.
-12. Merge into main.
-13. Verify deployment when applicable.
+9. Stage intended changes and run `make secrets-check`.
+10. Commit and push only after credential scanning succeeds.
+11. Open a pull request.
+12. Complete automated validation and code review, including GitGuardian.
+13. Address review feedback.
+14. Merge into main.
+15. Verify post-merge CI and deployment when applicable.
 
 ## 4. Branching Strategy
 
@@ -199,6 +201,27 @@ Additional checks may be introduced as the project evolves:
 Generated binaries, coverage reports and sensitive configuration
 must not be committed to version control.
 
+### Credential scanning
+
+Install Gitleaks before executing security scans. On macOS, use `brew install gitleaks` if needed.
+
+After staging intended changes and before committing, contributors shall run:
+
+```bash
+make secrets-check
+```
+
+Potential credential findings must be investigated and resolved before committing or pushing. If staged changes are modified after scanning, repeat the check.
+
+Contributors may audit reachable Git history using:
+
+```bash
+make secrets-history
+```
+
+Fetch remote references before auditing when necessary. Security commands redact detected secret values in logs and standard output and fail explicitly if the scanner is unavailable. Review output before sharing it and never disclose actual credentials.
+
+Local scanning is a required contributor procedure but is manually invoked, not enforced by a Git hook. Gitleaks is not required for ordinary Go quality gates. GitGuardian provides an additional required remote security check; local scanning does not replace it. A clean scan does not guarantee the absence of all secrets.
 
 ## 9. Pull Request Standards
 
@@ -250,6 +273,9 @@ Review feedback should be constructive, specific and supported by technical reas
 - Use secure network communication.
 - Scan dependencies and deployment artifacts for vulnerabilities.
 - Rotate credentials immediately when exposure is suspected.
+- Scan staged changes before committing and investigate potential findings.
+- Keep real environment files untracked; commit only non-sensitive examples.
+- Never bypass required security checks.
 
 Live credentials shall not be required for ordinary automated tests.
 
@@ -288,6 +314,8 @@ The pipeline shall progressively include:
 - Integration testing.
 - Container image scanning.
 
+The existing Go Quality Gates workflow uses the Makefile targets. GitGuardian provides a separate required pull request credential check. Dependency vulnerability scanning, integration testing and container image scanning remain planned as applicable.
+
 Required checks shall complete successfully before merging into main.
 
 ## 14. Continuous Delivery
@@ -310,7 +338,7 @@ A contribution is complete when all applicable conditions are satisfied:
 - Implementation is correct and maintainable.
 - Relevant automated tests pass.
 - Formatting and static analysis checks pass.
-- Security requirements are satisfied.
+- Security requirements are satisfied, including staged credential scanning and required remote checks.
 - Documentation is updated.
 - Significant architectural decisions are recorded.
 - Review feedback is addressed.
