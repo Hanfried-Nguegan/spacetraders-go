@@ -158,26 +158,47 @@ Tests should be deterministic, isolated and reproducible.
 
 ## 8. Local Quality Checks
 
-Once the application entry point and automated tests are established, contributors should execute the applicable validation commands before opening a pull request.
+The project Makefile provides a standardized interface for local
+development and continuous integration.
 
+Before opening a pull request, contributors shall execute:
+
+```bash
+make check
 ```
-go fmt ./...
-go vet ./...
-go test ./...
-go test -race ./...
-go build ./...
-```
 
-Additional checks may include:
+This command executes the following quality gates sequentially:
 
-- govulncheck
-- Static analysis
-- Container vulnerability scanning
-- Dependency validation
-- Integration tests
-- Performance benchmarks
+1. Formatting validation (`make fmt-check`).
+2. Static analysis (`make vet`).
+3. Automated testing (`make test`).
+4. Race detection (`make race`).
+5. Application compilation (`make build`).
 
-Standard development commands will eventually be exposed through the project Makefile.
+All quality gates must pass before changes are submitted for review.
+
+Additional development commands include:
+
+- `make help` — Display available commands.
+- `make fmt` — Format Go source files.
+- `make run` — Execute the application.
+- `make coverage` — Generate coverage reports.
+- `make clean` — Remove generated artifacts.
+
+GitHub Actions executes the same individual Makefile targets to
+maintain consistency between local and CI validation.
+
+Additional checks may be introduced as the project evolves:
+
+- Dependency vulnerability scanning with govulncheck.
+- Extended static analysis.
+- Container vulnerability scanning.
+- Integration tests.
+- Performance benchmarks.
+
+Generated binaries, coverage reports and sensitive configuration
+must not be committed to version control.
+
 
 ## 9. Pull Request Standards
 
