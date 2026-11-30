@@ -6,7 +6,7 @@
 |---|---|
 | Version | 0.1.0 |
 | Status | Active |
-| Current Epic | EPIC-01 — Engineering Foundations |
+| Current Epic | EPIC-02 — First Contact |
 | Delivery Strategy | Incremental |
 
 ## 1. Delivery Philosophy
@@ -50,8 +50,19 @@ Progress shall be measured through completed acceptance criteria, validated impl
 - [x] Final repository security audit
 - [x] Final application structure review
 - [x] Engineering foundations validation
-- [ ] v0.1.0 release
+- [x] v0.1.0 release
 
+**Status:** Completed
+
+**Released:** November 30, 2026
+
+**Release:** [v0.1.0 — Engineering Foundations](https://github.com/Hanfried-Nguegan/spacetraders-go/releases/tag/v0.1.0)
+
+**Release commit:** `9560a46`
+
+All ten engineering foundation tasks and the parent epic are closed.
+Final post-merge CI and historical credential scanning passed,
+with zero detected leaks across 17 scanned commits.
 
 **Validation evidence — November 30, 2026**
 

@@ -25,7 +25,9 @@ Galactic Mission Control is a Go application being developed against the [SpaceT
 
 The project doubles as an engineering laboratory for idiomatic Go, distributed systems and cloud operations. Capabilities are introduced incrementally, with documented decisions, reproducible builds and automated verification.
 
-**Current program — Engineering Foundations · v0.1.0 target**
+**Latest release — [v0.1.0 · Engineering Foundations](https://github.com/Hanfried-Nguegan/spacetraders-go/releases/tag/v0.1.0)**
+
+**Next program — First Contact · v0.2.0 target**
 
 | Available in the foundations build | Next capability |
 | :--- | :--- |
@@ -100,7 +102,7 @@ SpaceTraders remains the authoritative source of game state. Persistence, messag
 | `v0.11.0` | Distributed Systems | Selected distributed capabilities with documented justification |
 | `v1.0.0` | Production Readiness | Security, performance and reliability validation |
 
-These are target milestones, not published releases. Live progress is maintained in [GitHub milestones](https://github.com/Hanfried-Nguegan/spacetraders-go/milestones) and [issues](https://github.com/Hanfried-Nguegan/spacetraders-go/issues). The [engineering roadmap](docs/ROADMAP.md) defines detailed delivery and exit criteria.
+Engineering Foundations (v0.1.0) has been released. All subsequent versions remain target milestones. Live progress is maintained in [GitHub milestones](https://github.com/Hanfried-Nguegan/spacetraders-go/milestones) and [issues](https://github.com/Hanfried-Nguegan/spacetraders-go/issues). The [engineering roadmap](docs/ROADMAP.md) defines detailed delivery and exit criteria.
 
 ## Launch locally
 
