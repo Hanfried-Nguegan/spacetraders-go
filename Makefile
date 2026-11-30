@@ -1,3 +1,4 @@
+
 # ============================================================
 # Galactic Mission Control
 # Development Tooling
@@ -12,6 +13,9 @@ MAIN_PACKAGE := ./cmd/spacetraders
 GO ?= go
 GOFMT ?= gofmt
 
+# Security tooling
+GITLEAKS ?= gitleaks
+
 # Coverage artifacts
 COVERAGE_PROFILE := coverage.out
 COVERAGE_REPORT := coverage.html
@@ -19,7 +23,7 @@ COVERAGE_REPORT := coverage.html
 # Default target
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test race fmt fmt-check vet coverage check clean
+.PHONY: help build run test race fmt fmt-check vet coverage check clean secrets-check secrets-history
 
 # ============================================================
 # Help
@@ -28,17 +32,28 @@ COVERAGE_REPORT := coverage.html
 help:
 	@echo "Galactic Mission Control - Development Commands"
 	@echo ""
-	@echo "  make help       Show available commands"
-	@echo "  make build      Build the application"
-	@echo "  make run        Run the application"
-	@echo "  make test       Run automated tests"
-	@echo "  make race       Run race detection"
-	@echo "  make fmt        Format Go source files"
-	@echo "  make fmt-check  Check source formatting"
-	@echo "  make vet        Run static analysis"
-	@echo "  make coverage   Generate coverage reports"
-	@echo "  make check      Run all quality gates"
-	@echo "  make clean      Remove generated artifacts"
+	@echo "Application:"
+	@echo "  make build            Build the application"
+	@echo "  make run              Run the application"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make test             Run automated tests"
+	@echo "  make race             Run race detection"
+	@echo "  make coverage         Generate coverage reports"
+	@echo ""
+	@echo "Code quality:"
+	@echo "  make fmt              Format Go source files"
+	@echo "  make fmt-check        Check source formatting"
+	@echo "  make vet              Run static analysis"
+	@echo "  make check            Run all Go quality gates"
+	@echo ""
+	@echo "Security:"
+	@echo "  make secrets-check    Scan staged changes for credentials"
+	@echo "  make secrets-history  Scan Git history for credentials"
+	@echo ""
+	@echo "Utilities:"
+	@echo "  make help             Show available commands"
+	@echo "  make clean            Remove generated artifacts"
 
 # ============================================================
 # Application lifecycle
@@ -96,6 +111,24 @@ check:
 	$(MAKE) build
 	@echo ""
 	@echo "All quality gates passed successfully."
+
+# ============================================================
+# Security
+# ============================================================
+
+secrets-check:
+	@command -v "$(GITLEAKS)" >/dev/null 2>&1 || { \
+		echo "Gitleaks is required. Install it before scanning."; \
+		exit 1; \
+	}
+	$(GITLEAKS) git --pre-commit --staged --redact=100 .
+
+secrets-history:
+	@command -v "$(GITLEAKS)" >/dev/null 2>&1 || { \
+		echo "Gitleaks is required. Install it before scanning."; \
+		exit 1; \
+	}
+	$(GITLEAKS) git --log-opts="--all" --redact=100 .
 
 # ============================================================
 # Cleanup
