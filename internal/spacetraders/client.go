@@ -51,6 +51,7 @@ func NewClient(baseURL string, token string, httpClient *http.Client) (*Client, 
 	}, nil
 }
 
+// newRequest constructs an HTTP request for the SpaceTraders API with the appropriate headers and context.
 func (c *Client) newRequest(
 	ctx context.Context,
 	method string,
