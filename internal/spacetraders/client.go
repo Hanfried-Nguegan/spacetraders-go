@@ -99,3 +99,21 @@ func (c *Client) newRequest(
 
 	return req, nil
 }
+
+func (c *Client) execute(req *http.Request) (*http.Response, error) {
+	if req == nil {
+		return nil, errors.New("HTTP request must not be nil")
+	}
+
+	resp, err := c.httpClient.Do(req)
+
+	if err != nil {
+		return nil, wrapTransportError(err)
+	}
+
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, decodeAPIError(resp)
+	}
+
+	return resp, nil
+}
