@@ -905,3 +905,160 @@ func TestTransportErrorSensitiveDataExclusion(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeAPIErrorPropagation(t *testing.T) {
+	connectionErr := errors.New(
+		"synthetic-sensitive-connection-error",
+	)
+
+	tests := []struct {
+		name       string
+		statusCode int
+		readErr    error
+		wantCause  error
+		prefix     string
+	}{
+		{
+			name:       "context canceled",
+			statusCode: http.StatusUnauthorized,
+			readErr:    context.Canceled,
+			wantCause:  context.Canceled,
+		},
+		{
+			name:       "context deadline exceeded",
+			statusCode: http.StatusTooManyRequests,
+			readErr:    context.DeadlineExceeded,
+			wantCause:  context.DeadlineExceeded,
+		},
+		{
+			name:       "wrapped context cancellation",
+			statusCode: http.StatusBadGateway,
+			readErr: fmt.Errorf(
+				"read interrupted: %w",
+				context.Canceled,
+			),
+			wantCause: context.Canceled,
+		},
+		{
+			name:       "wrapped context deadline",
+			statusCode: http.StatusServiceUnavailable,
+			readErr: fmt.Errorf(
+				"read timed out: %w",
+				context.DeadlineExceeded,
+			),
+			wantCause: context.DeadlineExceeded,
+		},
+		{
+			name:       "unexpected EOF",
+			statusCode: http.StatusInternalServerError,
+			readErr:    io.ErrUnexpectedEOF,
+			wantCause:  io.ErrUnexpectedEOF,
+		},
+		{
+			name:       "connection failure",
+			statusCode: http.StatusBadGateway,
+			readErr:    connectionErr,
+			wantCause:  connectionErr,
+		},
+		{
+			name:       "cancellation after partial error response",
+			statusCode: http.StatusUnauthorized,
+			readErr:    context.Canceled,
+			wantCause:  context.Canceled,
+			prefix:     `{"error":{"code":4100,`,
+		},
+		{
+			name:       "deadline after partial error response",
+			statusCode: http.StatusTooManyRequests,
+			readErr:    context.DeadlineExceeded,
+			wantCause:  context.DeadlineExceeded,
+			prefix:     `{"error":`,
+		},
+		{
+			name:       "failure after complete error JSON",
+			statusCode: http.StatusUnauthorized,
+			readErr:    io.ErrUnexpectedEOF,
+			wantCause:  io.ErrUnexpectedEOF,
+			prefix:     `{"error":{"code":4100,"message":"Invalid token"}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := io.MultiReader(
+				strings.NewReader(tt.prefix),
+				responseErrorReader{
+					err: tt.readErr,
+				},
+			)
+
+			body := &trackingReadCloser{
+				Reader: reader,
+			}
+
+			resp := &http.Response{
+				StatusCode: tt.statusCode,
+				Body:       body,
+			}
+
+			err := decodeAPIError(resp)
+
+			if err == nil {
+				t.Fatal("expected combined API and transport error")
+			}
+
+			var apiErr *APIError
+
+			if !errors.As(err, &apiErr) || apiErr == nil {
+				t.Fatal("expected preserved APIError")
+			}
+
+			wantAPIError := APIError{
+				StatusCode: tt.statusCode,
+			}
+
+			if *apiErr != wantAPIError {
+				t.Error("unexpected fallback API error")
+			}
+
+			var transportErr *TransportError
+
+			if !errors.As(err, &transportErr) ||
+				transportErr == nil {
+				t.Fatal("expected preserved TransportError")
+			}
+
+			if !errors.Is(err, tt.wantCause) {
+				t.Error("underlying error was not preserved")
+			}
+
+			if errors.Unwrap(transportErr) != tt.readErr {
+				t.Error("original error identity was not preserved")
+			}
+
+			wantMessage := fmt.Sprintf(
+				"SpaceTraders API error: HTTP %d, code 0\n"+
+					"SpaceTraders HTTP communication failed",
+				tt.statusCode,
+			)
+
+			if err.Error() != wantMessage {
+				t.Error("unexpected or unsanitized combined error")
+			}
+
+			if strings.Contains(
+				err.Error(),
+				"synthetic-sensitive-connection-error",
+			) {
+				t.Error("sensitive transport error exposed")
+			}
+
+			if body.closeCount != 1 {
+				t.Errorf(
+					"Close called %d times, want 1",
+					body.closeCount,
+				)
+			}
+		})
+	}
+}
