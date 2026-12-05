@@ -58,7 +58,7 @@ func decodeAPIError(resp *http.Response) error {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodySize+1))
 
 	if err != nil {
-		return apiErr
+		return errors.Join(apiErr, wrapTransportError(err))
 	}
 
 	if len(body) > maxErrorBodySize {

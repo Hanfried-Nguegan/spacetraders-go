@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNewClient(t *testing.T) {
@@ -158,8 +159,8 @@ func TestNewClient(t *testing.T) {
 				t.Error("authentication token was not preserved")
 			}
 
-			if client.httpClient != tt.httpClient {
-				t.Error("injected HTTP client was not preserved")
+			if client.httpClient == tt.httpClient {
+				t.Error("expected an independent HTTP client")
 			}
 		})
 	}
@@ -460,5 +461,158 @@ func TestNewRequestSensitiveDataExclusion(t *testing.T) {
 				t.Error("authentication token exposed in error")
 			}
 		})
+	}
+}
+
+func TestNewClientTimeout(t *testing.T) {
+	tests := []struct {
+		name        string
+		timeout     time.Duration
+		wantTimeout time.Duration
+		wantErr     bool
+	}{
+		{
+			name:        "default timeout",
+			timeout:     0,
+			wantTimeout: 10 * time.Second,
+		},
+		{
+			name:        "short custom timeout",
+			timeout:     3 * time.Second,
+			wantTimeout: 3 * time.Second,
+		},
+		{
+			name:        "long custom timeout",
+			timeout:     30 * time.Second,
+			wantTimeout: 30 * time.Second,
+		},
+		{
+			name:        "minimum positive timeout",
+			timeout:     time.Nanosecond,
+			wantTimeout: time.Nanosecond,
+		},
+		{
+			name:    "negative timeout",
+			timeout: -1 * time.Second,
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			original := &http.Client{
+				Timeout: tt.timeout,
+			}
+
+			client, err := NewClient(
+				"https://api.spacetraders.io/v2",
+				"synthetic-test-token",
+				original,
+			)
+
+			if original.Timeout != tt.timeout {
+				t.Errorf(
+					"original timeout = %v, want %v",
+					original.Timeout,
+					tt.timeout,
+				)
+			}
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected timeout configuration error")
+				}
+
+				if client != nil {
+					t.Error("expected nil client on failure")
+				}
+
+				want := "HTTP client timeout must not be negative"
+
+				if err.Error() != want {
+					t.Errorf(
+						"error = %q, want %q",
+						err.Error(),
+						want,
+					)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if client == nil || client.httpClient == nil {
+				t.Fatal("expected initialized HTTP client")
+			}
+
+			if client.httpClient == original {
+				t.Error("expected independent HTTP client")
+			}
+
+			if client.httpClient.Timeout != tt.wantTimeout {
+				t.Errorf(
+					"timeout = %v, want %v",
+					client.httpClient.Timeout,
+					tt.wantTimeout,
+				)
+			}
+		})
+	}
+}
+
+func TestNewClientTransportPreservation(t *testing.T) {
+	transport := &http.Transport{}
+	defer transport.CloseIdleConnections()
+
+	original := &http.Client{
+		Transport: transport,
+		Timeout:   0,
+	}
+
+	client, err := NewClient(
+		"https://api.spacetraders.io/v2",
+		"synthetic-test-token",
+		original,
+	)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if client == nil || client.httpClient == nil {
+		t.Fatal("expected initialized HTTP client")
+	}
+
+	if client.httpClient == original {
+		t.Error("expected independent HTTP client")
+	}
+
+	if client.httpClient.Transport != transport {
+		t.Error("injected HTTP transport was not preserved")
+	}
+
+	if client.httpClient.Timeout != defaultHTTPTimeout {
+		t.Errorf(
+			"timeout = %v, want %v",
+			client.httpClient.Timeout,
+			defaultHTTPTimeout,
+		)
+	}
+
+	if original.Timeout != 0 {
+		t.Error("original client timeout was modified")
+	}
+
+	client.httpClient.Timeout = 20 * time.Second
+
+	if original.Timeout != 0 {
+		t.Error("client configuration is not independent")
+	}
+
+	if original.Transport != transport {
+		t.Error("original transport was modified")
 	}
 }

@@ -1,7 +1,9 @@
 package spacetraders
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -323,8 +325,31 @@ func TestDecodeResponseReadFailure(t *testing.T) {
 		t.Fatal("expected a read error")
 	}
 
-	if err.Error() != "failed to decode API response" {
-		t.Error("unexpected or unsanitized decoding error")
+	var transportErr *TransportError
+
+	if !errors.As(err, &transportErr) {
+		t.Fatalf("expected TransportError, got %T", err)
+	}
+
+	if err.Error() != "SpaceTraders HTTP communication failed" {
+		t.Error("unexpected or unsanitized transport error")
+	}
+
+	if strings.Contains(
+		err.Error(),
+		"simulated sensitive transport error",
+	) {
+		t.Error("sensitive transport error exposed")
+	}
+
+	cause := errors.Unwrap(transportErr)
+
+	if cause == nil {
+		t.Fatal("expected underlying transport error")
+	}
+
+	if cause.Error() != "simulated sensitive transport error" {
+		t.Error("underlying transport error was not preserved")
 	}
 
 	if got != (Agent{}) {
@@ -332,8 +357,10 @@ func TestDecodeResponseReadFailure(t *testing.T) {
 	}
 
 	if body.closeCount != 1 {
-		t.Errorf("Close called %d times, want 1",
-			body.closeCount)
+		t.Errorf(
+			"Close called %d times, want 1",
+			body.closeCount,
+		)
 	}
 }
 
@@ -352,5 +379,240 @@ func TestDecodeResponseSensitiveDataExclusion(t *testing.T) {
 
 	if strings.Contains(err.Error(), sensitive) {
 		t.Error("sensitive response content exposed in error")
+	}
+}
+
+func TestDecodeResponseBodySize(t *testing.T) {
+	tests := []struct {
+		name     string
+		bodySize int
+		wantErr  bool
+	}{
+		{
+			name:     "one byte below limit",
+			bodySize: maxResponseBodySize - 1,
+		},
+		{
+			name:     "exactly at limit",
+			bodySize: maxResponseBodySize,
+		},
+		{
+			name:     "one byte above limit",
+			bodySize: maxResponseBodySize + 1,
+			wantErr:  true,
+		},
+		{
+			name:     "twice the maximum size",
+			bodySize: maxResponseBodySize * 2,
+			wantErr:  true,
+		},
+	}
+
+	const payload = `{"data":42}`
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			padding := strings.Repeat(
+				" ",
+				tt.bodySize-len(payload),
+			)
+
+			reader := strings.NewReader(payload + padding)
+
+			body := &trackingReadCloser{
+				Reader: reader,
+			}
+
+			got, err := decodeResponse[int](body)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected response size error")
+				}
+
+				want := "API response exceeds maximum allowed size"
+
+				if err.Error() != want {
+					t.Errorf(
+						"error = %q, want %q",
+						err.Error(),
+						want,
+					)
+				}
+
+				if got != 0 {
+					t.Errorf(
+						"result = %d, want zero value",
+						got,
+					)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if got != 42 {
+					t.Errorf(
+						"result = %d, want 42",
+						got,
+					)
+				}
+			}
+
+			bytesRead := tt.bodySize - reader.Len()
+
+			wantBytesRead := min(
+				tt.bodySize,
+				maxResponseBodySize+1,
+			)
+
+			if bytesRead != wantBytesRead {
+				t.Errorf(
+					"bytes read = %d, want %d",
+					bytesRead,
+					wantBytesRead,
+				)
+			}
+
+			if body.closeCount != 1 {
+				t.Errorf(
+					"Close called %d times, want 1",
+					body.closeCount,
+				)
+			}
+		})
+	}
+}
+
+type responseErrorReader struct {
+	err error
+}
+
+func (r responseErrorReader) Read(_ []byte) (int, error) {
+	return 0, r.err
+}
+
+func TestDecodeResponseErrorPropagation(t *testing.T) {
+	connectionErr := errors.New(
+		"synthetic-sensitive-connection-error",
+	)
+
+	tests := []struct {
+		name      string
+		readErr   error
+		wantCause error
+		prefix    string
+	}{
+		{
+			name:      "context canceled",
+			readErr:   context.Canceled,
+			wantCause: context.Canceled,
+		},
+		{
+			name:      "context deadline exceeded",
+			readErr:   context.DeadlineExceeded,
+			wantCause: context.DeadlineExceeded,
+		},
+		{
+			name: "wrapped context cancellation",
+			readErr: fmt.Errorf(
+				"response read failed: %w",
+				context.Canceled,
+			),
+			wantCause: context.Canceled,
+		},
+		{
+			name: "wrapped context deadline",
+			readErr: fmt.Errorf(
+				"response read failed: %w",
+				context.DeadlineExceeded,
+			),
+			wantCause: context.DeadlineExceeded,
+		},
+		{
+			name:      "unexpected EOF",
+			readErr:   io.ErrUnexpectedEOF,
+			wantCause: io.ErrUnexpectedEOF,
+		},
+		{
+			name:      "connection failure",
+			readErr:   connectionErr,
+			wantCause: connectionErr,
+		},
+		{
+			name:      "cancellation after partial response",
+			readErr:   context.Canceled,
+			wantCause: context.Canceled,
+			prefix:    `{"data":`,
+		},
+		{
+			name:      "deadline after partial response",
+			readErr:   context.DeadlineExceeded,
+			wantCause: context.DeadlineExceeded,
+			prefix:    `{"data":`,
+		},
+		{
+			name:      "failure after complete JSON",
+			readErr:   io.ErrUnexpectedEOF,
+			wantCause: io.ErrUnexpectedEOF,
+			prefix:    `{"data":42}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := io.MultiReader(
+				strings.NewReader(tt.prefix),
+				responseErrorReader{
+					err: tt.readErr,
+				},
+			)
+
+			body := &trackingReadCloser{
+				Reader: reader,
+			}
+
+			got, err := decodeResponse[int](body)
+
+			if err == nil {
+				t.Fatal("expected response read error")
+			}
+
+			var transportErr *TransportError
+
+			if !errors.As(err, &transportErr) {
+				t.Fatalf(
+					"expected TransportError, got %T",
+					err,
+				)
+			}
+
+			if !errors.Is(err, tt.wantCause) {
+				t.Error("underlying error was not preserved")
+			}
+
+			if errors.Unwrap(transportErr) != tt.readErr {
+				t.Error("original error identity was not preserved")
+			}
+
+			if err.Error() !=
+				"SpaceTraders HTTP communication failed" {
+				t.Error("unexpected or unsanitized transport error")
+			}
+
+			if got != 0 {
+				t.Errorf(
+					"result = %d, want zero value",
+					got,
+				)
+			}
+
+			if body.closeCount != 1 {
+				t.Errorf(
+					"Close called %d times, want 1",
+					body.closeCount,
+				)
+			}
+		})
 	}
 }

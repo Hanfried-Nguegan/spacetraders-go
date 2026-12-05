@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
+
+const defaultHTTPTimeout = 10 * time.Second
 
 // Client provides access to the SpaceTraders API.
 type Client struct {
@@ -26,6 +30,10 @@ func NewClient(baseURL string, token string, httpClient *http.Client) (*Client, 
 		return nil, errors.New("HTTP client must not be nil")
 	}
 
+	if httpClient.Timeout < 0 {
+		return nil, errors.New("HTTP client timeout must not be negative")
+	}
+
 	parsedURL, err := url.Parse(baseURL)
 	if err != nil {
 		return nil, errors.New("invalid base URL")
@@ -39,15 +47,32 @@ func NewClient(baseURL string, token string, httpClient *http.Client) (*Client, 
 		return nil, errors.New("base URL must contain a host")
 	}
 
+	if parsedURL.Scheme == "http" &&
+		!isLoopbackHost(parsedURL.Hostname()) {
+		return nil, errors.New(
+			"HTTPS is required for non-loopback hosts",
+		)
+	}
+
 	if parsedURL.User != nil || parsedURL.RawQuery != "" ||
 		parsedURL.ForceQuery || strings.Contains(baseURL, "#") {
 		return nil, errors.New("base URL must not contain credentials, query parameters or fragments")
 	}
 
+	configuredClient := *httpClient
+
+	if configuredClient.Timeout == 0 {
+		configuredClient.Timeout = defaultHTTPTimeout
+	}
+
+	configuredClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+
 	return &Client{
 		baseURL:    strings.TrimRight(baseURL, "/"),
 		token:      token,
-		httpClient: httpClient,
+		httpClient: &configuredClient,
 	}, nil
 }
 
@@ -116,4 +141,14 @@ func (c *Client) execute(req *http.Request) (*http.Response, error) {
 	}
 
 	return resp, nil
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+
+	ip := net.ParseIP(host)
+
+	return ip != nil && ip.IsLoopback()
 }
